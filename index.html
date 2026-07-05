@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VenKel - Gestion de Transport</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-storage.js"></script>
+</head>
+<body>
+    <!-- Écran de connexion -->
+    <div id="loginScreen" class="login-container">
+        <div class="login-box">
+            <div class="login-header">
+                <h1>🚛 VenKel</h1>
+                <p>Gestion de Transport</p>
+            </div>
+            <button id="googleLoginBtn" class="btn-login">
+                <span>🔐</span> Se connecter avec Google
+            </button>
+            <p class="login-info">Accès réservé aux utilisateurs autorisés</p>
+        </div>
+    </div>
+
+    <!-- Application principale -->
+    <div id="appContainer" class="app-container" style="display: none;">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>🚛 VenKel</h2>
+                <p id="userEmail" class="user-email"></p>
+            </div>
+            
+            <nav class="sidebar-menu">
+                <button class="menu-item active" data-module="dashboard">
+                    <span class="icon">📊</span>
+                    <span>Tableau de Bord</span>
+                </button>
+                <button class="menu-item" data-module="missions">
+                    <span class="icon">📋</span>
+                    <span>Missions</span>
+                </button>
+                <button class="menu-item" data-module="clients">
+                    <span class="icon">👥</span>
+                    <span>Clients</span>
+                </button>
+                <button class="menu-item" data-module="chauffeurs">
+                    <span class="icon">🧑‍💼</span>
+                    <span>Chauffeurs</span>
+                </button>
+                <button class="menu-item" data-module="soustrait">
+                    <span class="icon">🏢</span>
+                    <span>Sous-traitants</span>
+                </button>
+                <button class="menu-item" data-module="vehicules">
+                    <span class="icon">🚗</span>
+                    <span>Véhicules</span>
+                </button>
+                <button class="menu-item" data-module="calendrier">
+                    <span class="icon">📅</span>
+                    <span>Calendrier</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <button id="logoutBtn" class="btn-logout">
+                    <span>🚪</span> Déconnexion
+                </button>
+            </div>
+        </aside>
+
+        <!-- Contenu principal -->
+        <main class="main-content">
+            <!-- Module Dashboard -->
+            <section id="module-dashboard" class="module active">
+                <div class="module-header">
+                    <h1>📊 Tableau de Bord</h1>
+                </div>
+                <div class="dashboard-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon">📦</div>
+                        <div class="stat-content">
+                            <h3>Livraisons Aujourd'hui</h3>
+                            <p id="stat-livraisons" class="stat-value">0</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">💰</div>
+                        <div class="stat-content">
+                            <h3>CA Aujourd'hui</h3>
+                            <p id="stat-ca-jour" class="stat-value">0 €</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">📈</div>
+                        <div class="stat-content">
+                            <h3>CA Total</h3>
+                            <p id="stat-ca-total" class="stat-value">0 €</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">⚙️</div>
+                        <div class="stat-content">
+                            <h3>Véhicules en Maintenance</h3>
+                            <p id="stat-maintenance" class="stat-value">0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-section">
+                    <h2>📋 Missions du Jour</h2>
+                    <div id="dash-missions" class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>N° Ordre</th>
+                                    <th>Client</th>
+                                    <th>Adresse</th>
+                                    <th>Statut</th>
+                                    <th>Assigné à</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dash-missions-body">
+                                <tr><td colspan="5" class="empty">Pas de missions aujourd'hui</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="dashboard-section">
+                    <h2>⚙️ Rappels Importants</h2>
+                    <div id="dash-rappels" class="reminders-list">
+                        <p class="empty">Aucun rappel</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Module Missions -->
+            <section id="module-missions" class="module">
+                <div class="module-header">
+                    <h1>📋 Ordres de Transport</h1>
+                    <button class="btn-primary" id="btnNewMission">➕ Nouvelle Mission</button>
+                </div>
+
+                <div id="missionsView" class="missions-view">
+                    <div class="filter-bar">
+                        <input type="text" id="filterMission" placeholder="Rechercher une mission..." class="filter-input">
+                        <select id="filterStatus" class="filter-select">
+                            <option value="">Tous les statuts</option>
+                            <option value="À faire">À faire</option>
+                            <option value="En cours">En cours</option>
+                            <option value="Terminé">Terminé</option>
+                            <option value="Facturé">Facturé</option>
+                        </select>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>N° Ordre</th>
+                                    <th>Date</th>
+                                    <th>Client</th>
+                                    <th>Chargement</th>
+                                    <th>Livraison</th>
+                                    <th>Prix Vente</th>
+                                    <th>Statut</th>
+                                    <th>Assigné à</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="missionsTableBody">
+                                <tr><td colspan="9" class="empty">Aucune mission</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Modal Nouvelle/Édition Mission -->
+                <div id="missionModal" class="modal">
+                    <div class="modal-content large">
+                        <div class="modal-header">
+                            <h2>Ordre de Transport</h2>
+                            <button class="btn-close">&times;</button>
+                        </div>
+                        <form id="missionForm" class="form-grid">
+                            <div class="form-group">
+                                <label>N° Ordre *</label>
+                                <input type="text" id="missionNum" readonly>
+                            </div>
+                            <div class="form-group">
+                                <label>Date *</label>
+                                <input type="date" id="missionDate" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Client *</label>
+                                <select id="missionClient" required>
+                                    <option value="">Sélectionner un client...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Adresse de Chargement *</label>
+                                <select id="missionAdresseLivraison" class="address-select">
+                                    <option value="">Adresse personnalisée</option>
+                                </select>
+                                <input type="text" id="missionChargePerso" placeholder="Ou saisis l'adresse..." class="address-custom">
+                            </div>
+                            <div class="form-group">
+                                <label>Adresse de Livraison *</label>
+                                <select id="missionAdresseLivraison2" class="address-select">
+                                    <option value="">Adresse personnalisée</option>
+                                </select>
+                                <input type="text" id="missionLivraison" placeholder="Ou saisis l'adresse..." class="address-custom">
+                            </div>
+                            <div class="form-group">
+                                <label>Type de Marchandise *</label>
+                                <input type="text" id="missionMarchandise" placeholder="Ex: Électroménager" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Référence Client</label>
+                                <input type="text" id="missionRefClient">
+                            </div>
+                            <div class="form-group">
+                                <label>Prix de Vente (€) *</label>
+                                <input type="number" id="missionPrixVente" step="0.01" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Prix Sous-traitant (€)</label>
+                                <input type="number" id="missionPrixSousT" step="0.01">
+                            </div>
+                            <div class="form-group">
+                                <label>Assigné à *</label>
+                                <select id="missionAssigne" required>
+                                    <option value="">Sélectionner...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Type d'assignation *</label>
+                                <select id="missionTypeAssigne" required>
+                                    <option value="chauffeur">Chauffeur Salarié</option>
+                                    <option value="soustrait">Sous-traitant</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Statut *</label>
+                                <select id="missionStatut" required>
+                                    <option value="À faire">À faire</option>
+                                    <option value="En cours">En cours</option>
+                                    <option value="Terminé">Terminé</option>
+                                    <option value="Facturé">Facturé</option>
+                                </select>
+                            </div>
+                            <div class="form-group full-width">
+                                <label>Observations</label>
+                                <textarea id="missionObservations" rows="4"></textarea>
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="btn-primary">Enregistrer</button>
+                                <button type="button" class="btn-secondary" onclick="closeMissionModal()">Annuler</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Module Clients -->
+            <section id="module-clients" class="module">
+                <div class="module-header">
+                    <h1>👥 Clients</h1>
+                    <button class="btn-primary" id="btnNewClient">➕ Nouveau Client</button>
+                </div>
+
+                <div id="clientsView">
+                    <div class="filter-bar">
+                        <input type="text" id="filterClient" placeholder="Rechercher un client..." class="filter-input">
+                    </div>
+
+                    <div id="clientsList" class="cards-grid">
+                        <p class="empty">Aucun client</p>
+                    </div>
+                </div>
+
+                <!-- Modal Client -->
+                <div id="clientModal" class="modal">
+                    <div class="modal-content large">
+                        <div class="modal-header">
+                            <h2>Fiche Client</h2>
+                            <button class="btn-close">&times;</button>
+                        </div>
+                        <form id="clientForm" class="form-grid">
+                            <div class="form-group">
+                                <label>Nom de la Société *</label>
+                                <input type="text" id="clientNom" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Nom du Contact</label>
+                                <input type="text" id="clientContact">
+                            </div>
+                            <div class="form-group">
+                                <label>Adresse *</label>
+                                <input type="text" id="clientAdresse" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Téléphone</label>
+                                <input type="tel" id="clientTel">
+                            </div>
+                            <div class="form-group">
+                                <label>Email</label>
+                                <input type="email" id="clientEmail">
+                            </div>
+                            <div class="form-group">
+                                <label>SIRET</label>
+                                <input type="text" id="clientSiret">
+                            </div>
+                            <div class="form-group">
+                                <label>TVA Intracommunautaire</label>
+                                <input type="text" id="clientTVA">
+                            </div>
+                            <div class="form-group">
+                                <label>Conditions de Paiement</label>
+                                <input type="text" id="clientCondition">
+                            </div>
+                            <div class="form-group full-width">
+                                <label>Observations</label>
+                                <textarea id="clientObservations" rows="4"></textarea>
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="btn-primary">Enregistrer</button>
+                                <button type="button" class="btn-secondary" onclick="closeClientModal()">Annuler</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Module Chauffeurs -->
+            <section id="module-chauffeurs" class="module">
+                <div class="module-header">
+                    <h1>🧑‍💼 Chauffeurs</h1>
+                    <button class="btn-primary" id="btnNewChauffeur">➕ Nouveau Chauffeur</button>
+                </div>
+
+                <div id="chauffeurs-view">
+                    <div class="filter-bar">
+                        <input type="text" id="filterChauffeur" placeholder="Rechercher un chauffeur..." class="filter-input">
+                    </div>
+
+                    <div id="chauffeursList" class="cards-grid">
+                        <p class="empty">Aucun chauffeur</p>
+                    </div>
+                </div>
+
+                <!-- Modal Chauffeur -->
+                <div id="chauffeurModal" class="modal">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h2>Fiche Chauffeur</h2>
+                            <button class="btn-close">&times;</button>
+                        </div>
+                        <form id="chauffeurForm" class="form-grid">
+                            <div class="form-group">
+                                <label>Nom *</label>
+                                <input type="text" id="chauffeurNom" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Prénom *</label>
+                                <input type="text" id="chauffeurPrenom" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Téléphone</label>
+                                <input type="tel" id="chauffeurTel">
+                            </div>
+                            <div class="form-group">
+                                <label>Adresse</label>
+                                <input type="text" id="chauffeurAdresse">
+                            </div>
+                            <div class="form-group">
+                                <label>N° Permis</label>
+                                <input type="text" id="chauffeurPermis">
+                            </div>
+                            <div class="form-group">
+                                <label>Date Validité Permis</label>
+                                <input type="date" id="chauffeurPermisDate">
+                            </div>
+                            <div class="form-group full-width">
+                                <label>Observations</label>
+                                <textarea id="chauffeurObservations" rows="4"></textarea>
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="btn-primary">Enregistrer</button>
+                                <button type="button" class="btn-secondary" onclick="closeChauffeurModal()">Annuler</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Module Sous-traitants -->
+            <section id="module-soustrait" class="module">
+                <div class="module-header">
+                    <h1>🏢 Sous-traitants</h1>
+                    <button class="btn-primary" id="btnNewSousT">➕ Nouveau Sous-traitant</button>
+                </div>
+
+                <div id="soustrait-view">
+                    <div class="filter-bar">
+                        <input type="text" id="filterSousT" placeholder="Rechercher un sous-traitant..." class="filter-input">
+                    </div>
+
+                    <div id="soustraitList" class="cards-grid">
+                        <p class="empty">Aucun sous-traitant</p>
+                    </div>
+                </div>
+
+                <!-- Modal Sous-traitant -->
+                <div id="soustraitModal" class="modal">
+                    <div class="modal-content large">
+                        <div class="modal-header">
+                            <h2>Fiche Sous-traitant</h2>
+                            <button class="btn-close">&times;</button>
+                        </div>
+                        <form id="soustraitForm" class="form-grid">
+                            <div class="form-group">
+                                <label>Raison Sociale *</label>
+                                <input type="text" id="soustraitNom" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Nom du Contact</label>
+                                <input type="text" id="soustraitContact">
+                            </div>
+                            <div class="form-group">
+                                <label>Adresse</label>
+                                <input type="text" id="soustraitAdresse">
+                            </div>
+                            <div class="form-group">
+                                <label>Téléphone</label>
+                                <input type="tel" id="soustraitTel">
+                            </div>
+                            <div class="form-group">
+                                <label>Email</label>
+                                <input type="email" id="soustraitEmail">
+                            </div>
+                            <div class="form-group">
+                                <label>SIRET</label>
+                                <input type="text" id="soustraitSiret">
+                            </div>
+                            <div class="form-group">
+                                <label>Assurance</label>
+                                <input type="text" id="soustraitAssurance">
+                            </div>
+                            <div class="form-group">
+                                <label>Licence de Transport</label>
+                                <input type="text" id="soustraitLicence">
+                            </div>
+                            <div class="form-group full-width">
+                                <label>Observations</label>
+                                <textarea id="soustraitObservations" rows="4"></textarea>
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="btn-primary">Enregistrer</button>
+                                <button type="button" class="btn-secondary" onclick="closeSoustraitModal()">Annuler</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Module Véhicules -->
+            <section id="module-vehicules" class="module">
+                <div class="module-header">
+                    <h1>🚗 Véhicules</h1>
+                    <button class="btn-primary" id="btnNewVehicule">➕ Nouveau Véhicule</button>
+                </div>
+
+                <div id="vehicules-view">
+                    <div class="filter-bar">
+                        <input type="text" id="filterVehicule" placeholder="Rechercher par plaque..." class="filter-input">
+                    </div>
+
+                    <div id="vehiculesList" class="cards-grid">
+                        <p class="empty">Aucun véhicule</p>
+                    </div>
+                </div>
+
+                <!-- Modal Véhicule -->
+                <div id="vehiculeModal" class="modal">
+                    <div class="modal-content large">
+                        <div class="modal-header">
+                            <h2>Fiche Véhicule</h2>
+                            <button class="btn-close">&times;</button>
+                        </div>
+                        <form id="vehiculeForm" class="form-grid">
+                            <div class="form-group">
+                                <label>Plaque d'Immatriculation *</label>
+                                <input type="text" id="vehiculePlaque" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Marque *</label>
+                                <input type="text" id="vehiculeMarque" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Modèle</label>
+                                <input type="text" id="vehiculeModele">
+                            </div>
+                            <div class="form-group">
+                                <label>Kilométrage Actuel</label>
+                                <input type="number" id="vehiculeKm">
+                            </div>
+                            <div class="form-group">
+                                <label>Dernière Vidange (km)</label>
+                                <input type="number" id="vehiculeVidange">
+                            </div>
+                            <div class="form-group">
+                                <label>Prochain Contrôle Technique</label>
+                                <input type="date" id="vehiculeContrTech">
+                            </div>
+                            <div class="form-group">
+                                <label>État des Pneus</label>
+                                <input type="text" id="vehiculePneus">
+                            </div>
+                            <div class="form-group">
+                                <label>État des Freins</label>
+                                <input type="text" id="vehiculeFreins">
+                            </div>
+                            <div class="form-group full-width">
+                                <label>Notes d'Entretien</label>
+                                <textarea id="vehiculeNotes" rows="4"></textarea>
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="btn-primary">Enregistrer</button>
+                                <button type="button" class="btn-secondary" onclick="closeVehiculeModal()">Annuler</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Module Calendrier -->
+            <section id="module-calendrier" class="module">
+                <div class="module-header">
+                    <h1>📅 Calendrier</h1>
+                </div>
+
+                <div id="calendrier-view" class="calendar-container">
+                    <div class="calendar-header">
+                        <button id="prevMonth" class="btn-nav">◀</button>
+                        <h2 id="calendarMonthYear"></h2>
+                        <button id="nextMonth" class="btn-nav">▶</button>
+                    </div>
+
+                    <div class="calendar-controls">
+                        <button id="viewDay" class="btn-view-option active">📅 Jour</button>
+                        <button id="viewWeek" class="btn-view-option">📆 Semaine</button>
+                        <button id="viewMonth" class="btn-view-option">📈 Mois</button>
+                    </div>
+
+                    <div id="calendarContent" class="calendar-content">
+                        <div class="calendar-grid" id="calendarGrid"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="firebase-config.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
